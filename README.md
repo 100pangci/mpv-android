@@ -8,7 +8,7 @@ Initially made for [mpvKt](https://github.com/abdallahmehiz/mpvKt) by [@abdallah
 this fork is maintained by [mpvKt](https://github.com/100pangci/mpvKt) and aligned with the
 upstream [mpv-android](https://github.com/mpv-android/mpv-android) master buildscripts.
 
-## "New" Features
+## Features
 
 * **Multiple MPV instances**
 * **`mpv_node` support**
@@ -16,7 +16,7 @@ upstream [mpv-android](https://github.com/mpv-android/mpv-android) master builds
 
 ## Installation
 
-Add the dependency to your `build.gradle`:
+The [library](lib/build.gradle.kts) requires Android API 23 or later. The [sample app](app/build.gradle.kts) requires API 24. Enable `mavenCentral()` in your dependency repositories and replace `<version>` with the published version you want to use in `build.gradle`:
 
 ```groovy
 dependencies {
@@ -32,22 +32,24 @@ dependencies {
 video surface. Create the `MPV` instance yourself and hand it to the view:
 
 ```kotlin
-class MyPlayerView(context: Context, attrs: AttributeSet?) : BaseMPVView(context, attrs)
+import `is`.xyz.mpv.BaseMPVView
+import `is`.xyz.mpv.MPV
 
-val playerView = MyPlayerView(context, null)
-playerView.mpv = MPV(
-    context,
-    configDir = filesDir.path, // mpv.conf/input.conf are read from here
-    cacheDir = cacheDir.path,
-)
+// In your Activity, before adding the view to the window:
+val playerView = BaseMPVView(this, null)
+val player = MPV(this)
+playerView.mpv = player
+setContentView(playerView)
 ```
+
+[`BaseMPVView`](lib/src/main/java/is/xyz/mpv/BaseMPVView.kt) checks for an initialized player in `surfaceCreated`. Assign `mpv` before the surface is created. The view detaches the surface when it is destroyed. The owner is responsible for calling `player.close()` when finished with the player.
 
 ### Using MPV() Directly
 
-The `MPV` constructor creates and initializes libmpv in one go:
+The [`MPV` constructor](lib/src/main/java/is/xyz/mpv/MPV.kt) initializes libmpv and starts paused. By default it uses `context.filesDir/mpv` for configuration and `context.cacheDir/mpv` for caches. Put `mpv.conf` and `input.conf` in the configuration directory before construction.
 
 ```kotlin
-val mpv = MPV(context, configDir = filesDir.path, cacheDir = cacheDir.path)
+val mpv = MPV(context, configDir = context.filesDir.path, cacheDir = context.cacheDir.path)
 
 // Attach to a view surface
 mpv.attachSurface(surface)
@@ -66,7 +68,7 @@ mpv.setPropertyNode("chapter-list", myCustomChaptersList)
 // observe as kotlin flows
 val pauseState: StateFlow<Boolean?> = mpv.propFlow["pause"]
 
-// cleanup
+// Later, after playback has ended and the surface is no longer needed:
 mpv.detachSurface()
 mpv.close()
 ```
@@ -79,7 +81,10 @@ Each `MPV` instance is independent:
 val player1 = MPV(context)
 val player2 = MPV(context)
 
-// Each player can play different content simultaneously
+// Each player can play different content simultaneously.
+// When done, close each instance separately.
+player1.close()
+player2.close()
 ```
 
 ## Building from source
